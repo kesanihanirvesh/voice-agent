@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  voice_ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voice_ai_gateway
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+    # Mount .env at runtime so secrets stay out of the image
+    volumes:
+      - ./.env:/app/.env:ro
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ── Optional: ngrok tunnel for local Twilio webhook development ──────────
+  # Uncomment this service when testing locally without a public server.
+  # Set NGROK_AUTHTOKEN in your .env file.
+  #
+  # ngrok:
+  #   image: ngrok/ngrok:latest
+  #   container_name: ngrok_tunnel
+  #   restart: unless-stopped
+  #   command: http voice_ai:8000
+  #   environment:
+  #     - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+  #   ports:
+  #     - "4040:4040"   # ngrok web inspector
+  #   depends_on:
+  #     - voice_ai
